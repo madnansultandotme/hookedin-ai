@@ -105,19 +105,11 @@ export async function checkKeyedRateLimit(
   identifier: string
 ): Promise<RateLimitResult> {
   const config = RATE_LIMITS[limitName];
-  const limiter = getRateLimiter(limitName, config.points, config.duration);
-  const key = `${identifier.toLowerCase()}_${limitName}`;
-
-  try {
-    const limiterRes = await limiter.consume(key);
-    return { allowed: true, limiterRes };
-  } catch (rejRes) {
-    if (rejRes instanceof RateLimiterRes) {
-      const retryAfter = Math.ceil(rejRes.msBeforeNext / 1000);
-      return { allowed: false, limiterRes: rejRes, retryAfter };
-    }
-    throw rejRes;
-  }
+  return checkDistributedRateLimit(
+    `key:${limitName}:${identifier.toLowerCase()}`,
+    config.points,
+    config.duration
+  );
 }
 
 // Create rate limit response

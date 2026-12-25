@@ -20,15 +20,33 @@ export function generateToken(userId: string): string {
   return jwt.sign({ userId }, JWT_SECRET!, { expiresIn: '7d' });
 }
 
-export function verifyToken(token: string): { userId: string } | null {
+export function generateMobileAccessToken(userId: string, sessionId: string): string {
+  return jwt.sign({ userId, sessionId, typ: 'mobile_access' }, JWT_SECRET!, { expiresIn: '15m' });
+}
+
+export function verifyToken(token: string): { userId: string; sessionId?: string; typ?: string } | null {
   try {
-    const payload = jwt.verify(token, JWT_SECRET!) as jwt.JwtPayload & { userId?: string };
-    const allowedClaims = new Set(['userId', 'iat', 'exp']);
+    const payload = jwt.verify(token, JWT_SECRET!) as jwt.JwtPayload & {
+      userId?: string;
+      sessionId?: string;
+      typ?: string;
+    };
+    const allowedClaims = new Set(['userId', 'sessionId', 'typ', 'iat', 'exp']);
     if (
       typeof payload.userId !== 'string' ||
       Object.keys(payload).some((claim) => !allowedClaims.has(claim))
     ) {
       return null;
+    }
+    if (payload.typ !== undefined || payload.sessionId !== undefined) {
+      if (
+        payload.typ !== 'mobile_access' ||
+        typeof payload.sessionId !== 'string' ||
+        payload.sessionId.length === 0
+      ) {
+        return null;
+      }
+      return { userId: payload.userId, sessionId: payload.sessionId, typ: payload.typ };
     }
     return { userId: payload.userId };
   } catch {
